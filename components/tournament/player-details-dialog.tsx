@@ -12,6 +12,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { getPlayerDetailsAction, updatePlayerAction } from '@/lib/services/players/players.actions'
 import { PlayerDetails } from '@/lib/services/players/get-player-details'
 import PlayerDniDisplay from '@/components/players/player-dni-display'
+import { PlayerRankingBeforeResetCard } from '@/components/players/player-ranking-before-reset'
 import { EliteTitlesNotice } from './elite-titles-notice'
 
 interface PlayerDetailsDialogProps {
@@ -169,7 +170,7 @@ export default function PlayerDetailsDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-[550px]">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[550px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {canEdit ? (
@@ -231,6 +232,7 @@ export default function PlayerDetailsDialog({
             </div>
 
             {/* Campos del formulario */}
+            {open && canView && <PlayerRankingBeforeResetCard playerId={player.id} tournamentId={tournamentId} />}
             {canEdit && <EliteTitlesNotice titles={player.elite_titles} />}
             <div className="space-y-4">
               {/* Nombre */}

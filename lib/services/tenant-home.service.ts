@@ -385,7 +385,8 @@ export async function getTenantHomeData(): Promise<TenantHomeData> {
     }
   }
 
-  const [activeLeagueTournaments, ranking, recentWinners] = await Promise.all([
+  const [upcomingTournaments, activeLeagueTournaments, ranking, recentWinners] = await Promise.all([
+    getTenantTournamentSummaries(12, { statuses: ["NOT_STARTED"], tournamentType: "AMERICAN" }),
     // Matches the public /torneos "active" collection: upcoming and in-progress
     // leagues are intentionally presented together on the FV home.
     getTenantTournamentSummaries(12, {
@@ -404,7 +405,7 @@ export async function getTenantHomeData(): Promise<TenantHomeData> {
       description: organization.description,
       logo_url: organization.logo_url,
     },
-    upcomingTournaments: [],
+    upcomingTournaments,
     inProgressTournaments: [],
     activeLeagueTournaments,
     ranking,

@@ -1,3 +1,4 @@
+import { comparePlayers, type PlayerListConfig, type PlayerSortRule } from "@/lib/players/player-list-settings"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { normalizePlayerDni } from "@/lib/utils/player-dni"
 import { levenshteinDistance } from "@/utils/player-dni-utils"
@@ -42,6 +43,7 @@ export interface SearchPlayersOptions {
   searchField?: "identity" | "email" | "phone"
   page?: number
   pageSize?: number
+  sortRules?: PlayerSortRule[]
 }
 
 interface SearchOptionsWithPlayers extends SearchPlayersOptions {
@@ -375,6 +377,7 @@ export function applyRobustPlayerSearch({
   page = 1,
   pageSize = 20,
   excludePlayerIds = [],
+  sortRules,
 }: SearchOptionsWithPlayers) {
   const safePage = Math.max(1, page)
   const safePageSize = Math.max(1, Math.min(200, pageSize))
@@ -411,6 +414,7 @@ export function applyRobustPlayerSearch({
 
   scored.sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score
+    if (sortRules) return comparePlayers(a.player, b.player, sortRules)
     if (!normalizedSearch) {
       const aScore = a.player.score ?? -1
       const bScore = b.player.score ?? -1
@@ -466,18 +470,26 @@ export async function searchPlayersGlobally({
   page = 1,
   pageSize = 20,
   categoryFilter = "all",
+  sortRules,
+  genderFilter = "all",
+  accountFilter = "all",
 }: {
   categoryFilter?: string
+  genderFilter?: PlayerListConfig["gender"]
+  accountFilter?: PlayerListConfig["account"]
 } & SearchPlayersOptions) {
   const players = await fetchTournamentDirectoryPlayers(null, true)
   const filteredByCategory = players.filter((player) =>
-    categoryFilter === "all" ? true : player.category_name === categoryFilter
+    (categoryFilter === "all" || player.category_name === categoryFilter)
+    && (genderFilter === "all" || player.gender === genderFilter)
+    && (accountFilter === "all" || (accountFilter === "linked" ? Boolean(player.user_id) : !player.user_id))
   )
 
   return applyRobustPlayerSearch({
     players: filteredByCategory,
     searchTerm,
     searchField,
+    sortRules,
     page,
     pageSize,
   })

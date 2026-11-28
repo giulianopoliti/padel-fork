@@ -1,3 +1,4 @@
+import type { PlayerListSettings } from "@/lib/players/player-list-settings"
 import { Trophy, ArrowRight, Users, CalendarDays } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -23,6 +24,7 @@ interface Category {
 
 interface OrganizadorDashboardProps {
   tournaments: PanelTournamentWithMetrics[]
+  playerListSettings?: PlayerListSettings
   players: PlayerData[]
   categories: Category[]
   totalPlayers: number
@@ -43,6 +45,7 @@ interface OrganizadorDashboardProps {
 export default function OrganizadorDashboard({
   tournaments,
   players,
+  playerListSettings,
   categories,
   totalPlayers,
   organizationId,
@@ -195,6 +198,7 @@ export default function OrganizadorDashboard({
             <AlertDescription>Recargá la página para volver a intentarlo.</AlertDescription>
           </Alert>
         ) : <PlayersSectionClient
+          settings={playerListSettings}
           initialPlayers={players}
           categories={categories}
           organizationId={organizationId}

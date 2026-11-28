@@ -1,3 +1,4 @@
+import type { PlayerListConfig } from "@/lib/players/player-list-settings"
 import { createClient } from '@/utils/supabase/client'
 
 type PlayerSearchResponse = {
@@ -35,6 +36,7 @@ export async function searchPlayersOrganization(params: {
   pageSize?: number
   categoryFilter?: string
   organizationId: string
+  listConfig?: PlayerListConfig
 }) {
   return searchPlayerDirectory({ scope: 'organization', ...params })
 }

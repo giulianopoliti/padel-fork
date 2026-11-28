@@ -11,6 +11,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { updatePlayerAction } from '@/lib/services/players/players.actions'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import PlayerDniDisplay from '@/components/players/player-dni-display'
+import { PlayerRankingBeforeResetCard } from '@/components/players/player-ranking-before-reset'
 import type { PlayerData } from '@/lib/services/players/players.service'
 import { isPlayerGender, PLAYER_GENDERS, PLAYER_GENDER_LABELS, type PlayerGender } from '@/lib/utils/player-gender'
 
@@ -105,6 +106,7 @@ export default function EditPlayerDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {open && <PlayerRankingBeforeResetCard playerId={player.id} />}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="first_name">Nombre</Label>

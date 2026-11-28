@@ -59,7 +59,7 @@ Tambien puede existir `.env.local` para apuntar al Supabase local.
 
 Las migraciones en `supabase/migrations/` son compartidas por los dos tenants porque el esquema debe mantenerse igual en ambos Supabase.
 
-Crear un archivo SQL en `supabase/migrations/` no lo aplica automaticamente a ningun proyecto. El destino real depende del comando que ejecutes:
+Crear un archivo SQL en `supabase/migrations/` no lo aplica por sí solo. Al incluirlo en un push a `main`, el workflow `.github/workflows/supabase-migrations.yml` aplica las migraciones pendientes en FV y luego en Elite, sujeto a las aprobaciones configuradas en GitHub. También puede ejecutarse manualmente desde GitHub Actions. Los comandos de CLI tienen estos destinos:
 
 - `supabase db reset` aplica migraciones al Supabase local.
 - `supabase db push` aplica migraciones al proyecto remoto actualmente linkeado por el CLI.
@@ -96,7 +96,7 @@ supabase db push
 
 5. Committear el archivo de migracion para que el historial quede versionado en el unico repo.
 
-Regla practica: `git push` deploya codigo en Vercel; `supabase db push` migra base de datos. Son pasos separados.
+Un `git push` puede desplegar código en Vercel y activar el CI de migraciones si modifica `supabase/migrations/**`, `supabase/config.toml` o el propio workflow. El CI no ejecuta `supabase/operations/**`: el reinicio inicial del ranking fue una operación separada, ya completada, que rechaza una segunda activación.
 
 ## Funciones Edge
 
@@ -162,6 +162,8 @@ Cada Supabase tiene sus propios datos. Si se necesita migrar informacion entre t
 - Datos publicos: filtrados por la organizacion configurada
 
 ## Notas
+
+- Ranking: [reglas y diagnóstico de FV](docs/diagnostico-ranking-y-reinicio-fv-2026-11-28.md) y [activación completada en FV y Elite, con comandos de verificación](docs/activacion-ranking-fv-elite-2026-11-28.md).
 
 - La base de datos mantiene el esquema multi-organizacion para no romper permisos ni paneles existentes.
 - Cada deploy productivo se comporta como single-tenant por sus variables de entorno.

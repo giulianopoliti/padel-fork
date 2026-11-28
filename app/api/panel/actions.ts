@@ -751,11 +751,13 @@ export async function getPlayerUpcomingTournaments(
     const summaryOptions = {
       genderFilter: explicitGenderFilter,
       priorityGender: explicitGenderFilter ? null : options.playerGender ?? null,
-      statusMode: branding.key === "padel-fv" ? "active" as const : "upcoming" as const,
     }
     const tournaments = branding.key === "padel-fv"
-      ? await getTenantUpcomingTournamentSummaries(null, { ...summaryOptions, tournamentType: "LONG" })
-      : await getTenantUpcomingTournamentSummaries(8, summaryOptions)
+      ? (await Promise.all([
+          getTenantUpcomingTournamentSummaries(null, { ...summaryOptions, statusMode: "active", tournamentType: "LONG" }),
+          getTenantUpcomingTournamentSummaries(null, { ...summaryOptions, statusMode: "upcoming", tournamentType: "AMERICAN" }),
+        ])).flat()
+      : await getTenantUpcomingTournamentSummaries(8, { ...summaryOptions, statusMode: "upcoming" })
 
     if (tournaments.length === 0) {
       return { upcomingTournaments: [] }

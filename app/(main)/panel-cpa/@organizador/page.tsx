@@ -1,3 +1,4 @@
+import { getPlayerListSettings } from "@/lib/services/player-list-settings.service"
 import { createClient } from "@/utils/supabase/server"
 import { redirect } from "next/navigation"
 import OrganizadorDashboard from "./components/organizador-dashboard"
@@ -74,13 +75,18 @@ export default async function OrganizadorDashboardPage({ searchParams }: { searc
   // Start independent sections together; one failed section must not hide the others.
   const sortSettingsPromise = getTournamentSortSettings(supabase, 'panel')
   const tournamentsPromise = sortSettingsPromise.then((settings) => getOrganizerPanelTournamentPage(supabase, organizationId, tenant, page, clubId, settings.configured ? settings.rules : undefined))
-  const playersPromise = searchPlayersGlobally({ page: 1, pageSize: 10 })
-  const [tournamentsResult, playersResult, categoriesResult, restrictionsResult, sortSettingsResult] = await Promise.allSettled([
+  const playerListSettingsPromise = getPlayerListSettings(supabase)
+  const playersPromise = playerListSettingsPromise.then(({ config }) => searchPlayersGlobally({
+    page: 1, pageSize: 10, sortRules: config.rules, categoryFilter: config.category,
+    genderFilter: config.gender, accountFilter: config.account,
+  }))
+  const [tournamentsResult, playersResult, categoriesResult, restrictionsResult, sortSettingsResult, playerListSettingsResult] = await Promise.allSettled([
     tournamentsPromise,
     playersPromise,
     getCategories(),
     tenant === "padel-elite" ? getTpeRestrictionPlayers() : Promise.resolve([]),
     sortSettingsPromise,
+    playerListSettingsPromise,
   ])
   const tournamentsWithMetrics: PanelTournamentWithMetrics[] = tournamentsResult.status === 'fulfilled' ? tournamentsResult.value.tournaments : []
   if (tournamentsResult.status === 'fulfilled' && tournamentsResult.value.redirectPage !== null) redirect(getOrganizerPanelHref(tournamentsResult.value.redirectPage, clubId))
@@ -113,6 +119,7 @@ export default async function OrganizadorDashboardPage({ searchParams }: { searc
     <>
       <OrganizadorDashboard
         tournaments={tournamentsWithMetrics}
+        playerListSettings={playerListSettingsResult.status === "fulfilled" ? playerListSettingsResult.value : undefined}
         players={normalizedPlayers}
         categories={categories}
         totalPlayers={totalPlayers}

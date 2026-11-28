@@ -52,6 +52,8 @@ describe('player panel tournament details links', () => {
     }
     const views = [
       PlayerFvUpcomingTournamentsSection({ tournaments: [tournament] }),
+      PlayerFvUpcomingTournamentsSection({ tournaments: [tournament, { ...tournament, id: 'american', type: 'AMERICAN' }] }),
+      PlayerFvUpcomingTournamentsSection({ tournaments: [{ ...tournament, type: 'AMERICAN' }], tournamentType: 'AMERICAN' }),
       PlayerUpcomingTournamentsSection({ tournaments: [tournament] }),
       PlayerFvInscribedTournamentsSection({ tournaments: [inscription] }),
       PlayerInscribedTournamentsSection({ tournaments: [inscription] }),
@@ -62,5 +64,10 @@ describe('player panel tournament details links', () => {
       expect(hrefs).toContain(expectedHref)
       if (seoSlug) expect(hrefs).not.toContain('/tournaments/tournament-id')
     }
+  })
+
+  it('hides the entire American section when there are no upcoming Americans', () => {
+    expect(PlayerFvUpcomingTournamentsSection({ tournaments: [], tournamentType: 'AMERICAN' })).toBeNull()
+    expect(PlayerFvUpcomingTournamentsSection({ tournaments: [] })).not.toBeNull()
   })
 })

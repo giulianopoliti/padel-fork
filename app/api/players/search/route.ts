@@ -1,3 +1,5 @@
+import { playerListConfigSchema } from "@/lib/players/player-list-settings"
+import { getPlayerListSettings } from "@/lib/services/player-list-settings.service"
 import { createRegistrationTrace } from "@/lib/tournaments/registration-log"
 import { z } from "zod"
 import { createClient } from "@/utils/supabase/server"
@@ -16,6 +18,7 @@ const searchRequestSchema = z.object({
   pageSize: z.number().int().min(1).max(100).optional().default(20),
   organizationId: z.string().uuid().optional(),
   tournamentId: z.string().uuid().optional(),
+  listConfig: playerListConfigSchema.optional(),
   categoryFilter: z.string().trim().max(80).optional().default("all"),
   excludePlayerIds: z.array(z.string().uuid()).max(20).optional().default([]),
 })
@@ -82,12 +85,16 @@ export async function POST(request: Request) {
         return trace.reply({ success: false, error: "Sin permisos para esta organización" }, 403, 'organization_permission_denied')
       }
 
+      const config = params.listConfig ?? (await getPlayerListSettings(supabase)).config
       const searchParams = {
         searchTerm: params.searchTerm,
         searchField: params.searchField,
         page: params.page,
         pageSize: params.pageSize,
-        categoryFilter: params.categoryFilter,
+        categoryFilter: params.listConfig ? config.category : params.categoryFilter !== "all" ? params.categoryFilter : config.category,
+        sortRules: config.rules,
+        genderFilter: config.gender,
+        accountFilter: config.account,
       }
       const result = await searchPlayersGlobally(searchParams)
 

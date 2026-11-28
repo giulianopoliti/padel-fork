@@ -2,6 +2,8 @@ import type { ReactNode } from "react"
 import { createClient } from "@/utils/supabase/server"
 import { redirect } from "next/navigation"
 import { PanelAccessError } from "./components/panel-access-error"
+import { getTenantBranding } from "@/config/tenant"
+import { RankingRulesLink } from "@/components/ranking/ranking-rules-link"
 
 export const dynamic = "force-dynamic"
 
@@ -39,6 +41,9 @@ export default async function DashboardLayout({
     return <PanelAccessError />
   }
 
+  const showRankingRules = userData.role === "PLAYER" || userData.role === "ORGANIZADOR"
+  const darkFooter = userData.role === "PLAYER" && getTenantBranding().key === "padel-fv"
+
   return (
     <div className="min-h-screen bg-background">
       {userData.role === "CLUB" && club}
@@ -46,6 +51,11 @@ export default async function DashboardLayout({
       {userData.role === "COACH" && coach}
       {userData.role === "ORGANIZADOR" && organizador}
       {!["CLUB", "PLAYER", "COACH", "ORGANIZADOR"].includes(userData.role || "") && children}
+      {showRankingRules && <footer aria-label="Ayuda del panel" className={darkFooter ? "bg-[#152340]" : "bg-background"}>
+        <div className="container mx-auto px-4 pb-6 pt-2 text-center sm:px-6">
+          <RankingRulesLink dark={darkFooter} />
+        </div>
+      </footer>}
     </div>
   )
 }

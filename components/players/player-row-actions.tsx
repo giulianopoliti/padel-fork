@@ -3,7 +3,9 @@
 import { useState } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
-import { MoreVertical, Pencil, Trash2, UserX } from 'lucide-react'
+import { History, MoreVertical, Pencil, Trash2, UserX } from 'lucide-react'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { PlayerRankingBeforeResetCard } from '@/components/players/player-ranking-before-reset'
 import EditPlayerDialog from '@/components/players/edit-player-dialog'
 import DeleteConfirmationDialog from '@/components/players/delete-confirmation-dialog'
 import PlayerAccountResetDialog from '@/components/players/player-account-reset-dialog'
@@ -33,6 +35,7 @@ export default function PlayerRowActions({
   const [showEditDialog, setShowEditDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [showAccountResetDialog, setShowAccountResetDialog] = useState(false)
+  const [showPreviousRanking, setShowPreviousRanking] = useState(false)
 
   return (
     <>
@@ -44,6 +47,10 @@ export default function PlayerRowActions({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => setShowPreviousRanking(true)}>
+            <History className="mr-2 h-4 w-4" />
+            Ver puntaje anterior
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setShowEditDialog(true)}>
             <Pencil className="mr-2 h-4 w-4" />
             Editar
@@ -66,6 +73,16 @@ export default function PlayerRowActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <Dialog open={showPreviousRanking} onOpenChange={setShowPreviousRanking}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Puntaje anterior de {player.first_name} {player.last_name}</DialogTitle>
+            <DialogDescription>Consultá el puntaje que tenía al comenzar el ranking actual.</DialogDescription>
+          </DialogHeader>
+          {showPreviousRanking && <PlayerRankingBeforeResetCard playerId={player.id} />}
+        </DialogContent>
+      </Dialog>
 
       <EditPlayerDialog
         open={showEditDialog}

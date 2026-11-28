@@ -52,11 +52,14 @@ for (const [container, policy, type, preset] of policies.filter(([, policy]) => 
       ["to_regclass('public.ranking_settings') is null", '20261117154016_category_ranking_and_league_promotions.sql'],
       ["exists(select 1 from information_schema.columns where table_schema='public' and table_name='categories' and column_name='lower_range')", '20261118021103_remove_category_score_ranges.sql'],
       ["to_regprocedure('public.reopen_tournament_points(uuid,uuid,text)') is null", '20261126124558_reopen_tournament_points.sql'],
+      ["to_regprocedure('public.get_player_ranking_before_reset(uuid,uuid,uuid)') is null", '20261128224106_player_ranking_before_reset_read.sql'],
     ]) {
       if (run(`select ${condition};`) === 't') {
         run(`begin; set local role postgres; ${await readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8')} commit;`)
       }
     }
+    run(await readFile(new URL('../supabase/tests/player_ranking_before_reset.sql', import.meta.url), 'utf8'))
+    console.log('Previous ranking: private read permissions, organizer/club/tournament scope, zero/null scores and no mutations passed')
     run(`insert into auth.users(id,email) values('${id('owner')}','ranking-owner@example.invalid'),('${id('stranger')}','ranking-stranger@example.invalid');
       insert into public.users(id,email,role) values('${id('owner')}','ranking-owner@example.invalid','CLUB'),('${id('stranger')}','ranking-stranger@example.invalid','CLUB');
       insert into public.clubes(id,user_id,name) values('${id('club')}','${id('owner')}','Ranking test');
@@ -65,9 +68,38 @@ for (const [container, policy, type, preset] of policies.filter(([, policy]) => 
         ${[1,2,3,4].map(n => `('${id(`p${n}`)}','Player ${n}','Ranking',240,'8va',true,false)`).join(',')};
       insert into public.couples(id,player1_id,player2_id) values
         ('${id('c1')}','${id('p1')}','${id('p2')}'),('${id('c2')}','${id('p3')}','${id('p4')}');
-      select tournament_points_private.activate_ranking('${policy}');`)
+      `)
+    const activationFile = policy === 'FV_LEAGUE' ? 'activate-fv-ranking.sql' : 'activate-elite-ranking.sql'
+    run(await readFile(new URL(`../supabase/operations/${activationFile}`, import.meta.url), 'utf8'))
     assert.equal(run('select max(score) from public.players;'), '0')
     assert.equal(run('select count(*) from tournament_points_private.ranking_before_reset;'), '4')
+    assert.equal(run(`select count(*) from public.players p join tournament_points_private.ranking_before_reset b
+      on b.player_id=p.id where p.category_name is distinct from b.category_name;`), '0')
+    assert.equal(run('select count(*) from public.players where category_revision<>0 or is_categorized is not true;'), '0')
+    run(await readFile(new URL('../supabase/operations/verify-ranking-reset.sql', import.meta.url), 'utf8'))
+    if (policy === 'FV_LEAGUE') {
+      // Both projects share this schema. Also verify Elite activation against
+      // mixed categories and null/negative scores in this disposable database.
+      const eliteActivation = (await readFile(new URL('../supabase/operations/activate-elite-ranking.sql', import.meta.url), 'utf8'))
+        .replace(/^begin;\r?$/m, '').replace(/^commit;\r?$/m, '')
+      run(`begin;
+        delete from public.ranking_settings;
+        delete from tournament_points_private.ranking_before_reset;
+        update public.players set score=case when id='${id('p1')}' then null
+          when id='${id('p2')}' then -5 when id='${id('p3')}' then 0 else 240 end;
+        update public.players set category_name='7ma' where id='${id('p4')}';
+        ${eliteActivation}
+        do $test$ begin
+          if (select policy from public.ranking_settings) is distinct from 'ELITE_AMERICAN'
+            or (select count(*) from tournament_points_private.ranking_before_reset)<>4
+            or (select count(*) from public.players where score is distinct from 0)<>0 then
+            raise exception 'Elite activation did not preserve and reset all players';
+          end if;
+        end $test$;
+        rollback;`)
+      assert.equal(run('select policy from public.ranking_settings;'), 'FV_LEAGUE')
+      console.log('FV and Elite activation scripts: category preservation, null/negative scores, backups and verification passed')
+    }
     assert.throws(() => run(`select tournament_points_private.activate_ranking('${policy}');`, true), /ya fue reiniciado/)
     run(`update public.players set score=240;
       insert into public.tournaments(id,club_id,name,type,status,category_name,gender,format_config,es_prueba)

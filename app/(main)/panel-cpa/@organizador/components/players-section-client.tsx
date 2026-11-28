@@ -1,6 +1,9 @@
 "use client"
 
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useRef, useTransition } from 'react'
+import PlayerSortDialog from '@/components/players/player-sort-dialog'
+import { savePlayerListSettings } from '@/app/actions/player-list-settings'
+import { DEFAULT_PLAYER_LIST_CONFIG, PLAYER_SORT_FIELDS, type PlayerListSettings, type PlayerListConfig } from '@/lib/players/player-list-settings'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Search, Loader2, UserRoundCheck } from 'lucide-react'
@@ -27,6 +30,7 @@ interface Category {
 }
 
 interface PlayersSectionClientProps {
+  settings?: PlayerListSettings
   initialPlayers: PlayerData[]
   categories: Category[]
   organizationId: string
@@ -36,6 +40,7 @@ interface PlayersSectionClientProps {
 
 export default function PlayersSectionClient({
   initialPlayers,
+  settings,
   categories,
   organizationId,
   totalPlayers,
@@ -44,7 +49,11 @@ export default function PlayersSectionClient({
   const [players, setPlayers] = useState(initialPlayers)
   const [searchTerm, setSearchTerm] = useState('')
   const [searchField, setSearchField] = useState<keyof typeof SEARCH_INPUT_CONFIG>('identity')
-  const [categoryFilter, setCategoryFilter] = useState('all')
+  const [config, setConfig] = useState(settings?.config ?? DEFAULT_PLAYER_LIST_CONFIG)
+  const [savedConfig, setSavedConfig] = useState(settings?.configured ? settings.config : null)
+  const [isSaving, startSaveTransition] = useTransition()
+  const categoryFilter = config.category
+  const setCategoryFilter = (category: string): void => setConfig(previous => ({ ...previous, category }))
   const [isSearching, setIsSearching] = useState(false)
   const [total, setTotal] = useState(totalPlayers)
   const [currentPage, setCurrentPage] = useState(1)
@@ -75,7 +84,8 @@ export default function PlayersSectionClient({
         page,
         pageSize: PAGE_SIZE,
         categoryFilter: category,
-        organizationId
+        organizationId,
+        listConfig: { ...config, category },
       })
 
       if (searchId !== latestSearchIdRef.current) return
@@ -102,7 +112,7 @@ export default function PlayersSectionClient({
     } finally {
       if (searchId === latestSearchIdRef.current) setIsSearching(false)
     }
-  }, [organizationId, searchField, toast])
+  }, [organizationId, searchField, config, toast])
 
   // Effect para búsqueda en tiempo real
   useEffect(() => {
@@ -118,20 +128,45 @@ export default function PlayersSectionClient({
     performSearch(debouncedSearch, categoryFilter, page)
   }
 
-  const handlePlayerUpdate = (updatedPlayer: PlayerData) => {
-    setPlayers(prev => prev.map(p => p.id === updatedPlayer.id ? updatedPlayer : p))
+  const handlePlayerUpdate = (_updatedPlayer: PlayerData) => {
+    void performSearch(debouncedSearch, categoryFilter, currentPage)
   }
 
-  const handlePlayerAccountReset = (playerId: string) => {
-    setPlayers(prev => prev.map((player) => (
-      player.id === playerId
-        ? { ...player, user_id: null, email: null, users: null }
-        : player
-    )))
+  const handlePlayerAccountReset = (_playerId: string) => {
+    void performSearch(debouncedSearch, categoryFilter, currentPage)
+  }
+
+  const hasUnsavedChanges = JSON.stringify(config) !== JSON.stringify(savedConfig)
+  const handleSaveConfiguration = (): void => {
+    const submittedConfig = config
+    startSaveTransition(async () => {
+      try {
+        const result = await savePlayerListSettings(submittedConfig)
+        if (!result.success) {
+          toast({ title: 'No se pudo guardar', description: result.error, variant: 'destructive' })
+          return
+        }
+        setSavedConfig(submittedConfig)
+        toast({ title: 'Configuración guardada', description: 'El orden y los filtros se usarán al volver al panel.' })
+      } catch {
+        toast({ title: 'No se pudo guardar', description: 'Intentá nuevamente.', variant: 'destructive' })
+      }
+    })
   }
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <PlayerSortDialog rules={config.rules} onApply={rules => setConfig(previous => ({ ...previous, rules }))} />
+        {settings?.canEdit && <Button variant="outline" disabled={isSaving || !settings.available || !hasUnsavedChanges} onClick={handleSaveConfiguration}>
+          {isSaving ? 'Guardando…' : 'Guardar configuración'}
+        </Button>}
+        <Button variant="ghost" onClick={() => setConfig(DEFAULT_PLAYER_LIST_CONFIG)}>Restablecer vista</Button>
+        <span className="text-xs text-muted-foreground" role="status">{savedConfig && !hasUnsavedChanges ? 'Configuración guardada' : 'Vista sin guardar'}</span>
+      </div>
+      <p className="text-xs text-muted-foreground">{config.rules.map(rule => `${PLAYER_SORT_FIELDS[rule.field]} ${rule.direction === 'asc' ? '↑' : '↓'}`).join(' · ')}. Guardar conserva el orden y los filtros para todos los organizadores; el texto de búsqueda es temporal.</p>
+      {!settings?.available && <p role="status" className="text-sm text-muted-foreground">La configuración guardada todavía no está disponible. Podés ordenar y filtrar esta vista.</p>}
+      {settings?.available && !settings.canEdit && <p className="text-xs text-muted-foreground">Solo los administradores pueden guardar la configuración compartida.</p>}
       {canResolvePlayerIdentity && (
         <div className="flex justify-end">
           <Button type="button" variant="outline" onClick={() => setShowIdentityTransfer(true)}>
@@ -189,6 +224,25 @@ export default function PlayersSectionClient({
         </Select>
       </div>
 
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Select value={config.gender} onValueChange={(gender: PlayerListConfig['gender']) => setConfig(previous => ({ ...previous, gender }))}>
+          <SelectTrigger className="w-full sm:w-[200px]" aria-label="Filtrar jugadores por sexo"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos los sexos</SelectItem>
+            <SelectItem value="MALE">Masculino</SelectItem>
+            <SelectItem value="FEMALE">Femenino</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={config.account} onValueChange={(account: PlayerListConfig['account']) => setConfig(previous => ({ ...previous, account }))}>
+          <SelectTrigger className="w-full sm:w-[200px]" aria-label="Filtrar jugadores por cuenta"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Con y sin cuenta</SelectItem>
+            <SelectItem value="linked">Con cuenta vinculada</SelectItem>
+            <SelectItem value="unlinked">Sin cuenta vinculada</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       {/* Tabla con loading overlay */}
       <div className="relative">
         {isSearching && (
@@ -198,6 +252,7 @@ export default function PlayersSectionClient({
         )}
         <PlayersTableWithActions
           players={players}
+          offset={(currentPage - 1) * PAGE_SIZE}
           categories={categories}
           onPlayerUpdate={handlePlayerUpdate}
           onPlayerDelete={() => {}}

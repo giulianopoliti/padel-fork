@@ -1,5 +1,5 @@
 jest.mock('@/utils/supabase/server', () => ({ createClient: jest.fn() }))
-jest.mock('@/config/tenant', () => ({ getTenantBranding: () => ({ key: 'padel-fv' }) }))
+jest.mock('@/config/tenant', () => ({ getTenantBranding: jest.fn() }))
 jest.mock('@/lib/services/tenant-home.service', () => ({ getTenantUpcomingTournamentSummaries: jest.fn() }))
 jest.mock('@/lib/services/tournament-category-config', () => ({ getTournamentCategoryDisplay: () => '9na' }))
 jest.mock('@/lib/services/tournament-capacity.service', () => ({
@@ -7,6 +7,7 @@ jest.mock('@/lib/services/tournament-capacity.service', () => ({
 }))
 
 import { createClient } from '@/utils/supabase/server'
+import { getTenantBranding } from '@/config/tenant'
 import { getTenantUpcomingTournamentSummaries } from '@/lib/services/tenant-home.service'
 import { getPlayerInscribedTournaments, getPlayerUpcomingTournaments } from '../actions'
 
@@ -23,6 +24,7 @@ describe('player panel tournament URL data', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
+    jest.mocked(getTenantBranding).mockReturnValue({ key: 'padel-fv' } as ReturnType<typeof getTenantBranding>)
     const from = jest.fn((table: string) => {
       const data = table === 'players' ? player : table === 'couples' ? [couple] : [inscription]
       const query = {
@@ -38,20 +40,38 @@ describe('player panel tournament URL data', () => {
     } as unknown as Awaited<ReturnType<typeof createClient>>)
   })
 
-  it('loads only active FV leagues and preserves their public slugs', async () => {
+  it('loads active FV leagues and upcoming Americans with their public slugs', async () => {
     jest.mocked(getTenantUpcomingTournamentSummaries).mockImplementation(async (_, options) => (
       options?.tournamentType === 'LONG'
         ? [{ id: tournament.id, seoSlug: tournament.seo_slug, name: tournament.name, status: tournament.status, type: 'LONG', club: null }]
-        : []
+        : [{ id: 'american', seoSlug: 'americano', name: 'Americano', status: 'NOT_STARTED', type: 'AMERICAN', club: null }]
     ))
     const result = await getPlayerUpcomingTournaments('player')
     expect(result.error).toBeUndefined()
-    expect(getTenantUpcomingTournamentSummaries).toHaveBeenCalledTimes(1)
+    expect(getTenantUpcomingTournamentSummaries).toHaveBeenCalledTimes(2)
     expect(getTenantUpcomingTournamentSummaries).toHaveBeenCalledWith(null, expect.objectContaining({
       statusMode: 'active',
       tournamentType: 'LONG',
     }))
-    expect(result.upcomingTournaments).toEqual([expect.objectContaining({ id: 'tournament', seoSlug: 'largo', type: 'LONG' })])
+    expect(getTenantUpcomingTournamentSummaries).toHaveBeenCalledWith(null, expect.objectContaining({
+      statusMode: 'upcoming',
+      tournamentType: 'AMERICAN',
+    }))
+    expect(result.upcomingTournaments).toEqual([
+      expect.objectContaining({ id: 'tournament', seoSlug: 'largo', type: 'LONG' }),
+      expect.objectContaining({ id: 'american', seoSlug: 'americano', type: 'AMERICAN' }),
+    ])
+  })
+
+  it('keeps the Elite upcoming collection unchanged', async () => {
+    jest.mocked(getTenantBranding).mockReturnValue({ key: 'padel-elite' } as ReturnType<typeof getTenantBranding>)
+    jest.mocked(getTenantUpcomingTournamentSummaries).mockResolvedValue([])
+
+    expect(await getPlayerUpcomingTournaments('player')).toEqual({ upcomingTournaments: [] })
+    expect(getTenantUpcomingTournamentSummaries).toHaveBeenCalledTimes(1)
+    expect(getTenantUpcomingTournamentSummaries).toHaveBeenCalledWith(8, {
+      genderFilter: null, priorityGender: null, statusMode: 'upcoming',
+    })
   })
 
   it('selects and preserves the public slug for an inscribed tournament', async () => {

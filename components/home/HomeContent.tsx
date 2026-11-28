@@ -9,6 +9,7 @@ import { PublicTournamentCards } from "@/components/tournaments/public-tournamen
 import { RecentWinnersSection } from "@/components/home/RecentWinnersSection"
 import { PadelFvImmersiveHero } from "@/components/home/padel-fv-immersive-hero"
 import type { PublicTournamentSummary } from "@/types/public-tournament"
+import { RankingRulesLink } from "@/components/ranking/ranking-rules-link"
 
 export async function HomeContent() {
   const branding = getTenantBranding()
@@ -28,13 +29,23 @@ export async function HomeContent() {
   return (
     <div className="min-h-screen bg-[#f7f5ee] text-[#20335d]">
       <PadelFvImmersiveHero title={branding.home.title} subtitle={branding.home.subtitle} ctaPrimary={branding.home.ctaPrimary} />
-      <FvLeaguesSection
+      <FvTournamentsSection
+        id="proximos-americanos"
+        kicker="Próximas fechas"
+        title="Próximos torneos americanos"
+        description="Competencias dinámicas, categorías definidas e inscripción directa."
+        action="Ver todos los americanos"
+        tournaments={upcomingTournaments}
+        tournamentType="AMERICAN"
+      />
+      <FvTournamentsSection
         id="nuestras-ligas"
         kicker="Competencias de 1 a 2 meses"
         title="Nuestras ligas"
         description="Torneos de uno a dos meses, con fechas programadas, resultados y seguimiento de cada etapa."
         action="Conocer todas las ligas"
         tournaments={activeLeagueTournaments}
+        tournamentType="LONG"
       />
       <div
         className="h-14 bg-[linear-gradient(180deg,#eef2f6_0%,#20335d_78%,#182b52_100%)] sm:h-20"
@@ -46,13 +57,14 @@ export async function HomeContent() {
   )
 }
 
-function FvLeaguesSection({
+const FvTournamentsSection = ({
   id,
   kicker,
   title,
   description,
   action,
   tournaments,
+  tournamentType,
 }: {
   id: string
   kicker: string
@@ -60,7 +72,10 @@ function FvLeaguesSection({
   description: string
   action: string
   tournaments: PublicTournamentSummary[]
-}) {
+  tournamentType: "LONG" | "AMERICAN"
+}) => {
+  if (tournamentType === "AMERICAN" && tournaments.length === 0) return null
+
   return (
     <section id={id} className="border-y border-[#20335d]/10 bg-[#eef2f6]">
       <div className="container mx-auto px-4 py-14 sm:px-6 sm:py-16 lg:py-20">
@@ -72,7 +87,7 @@ function FvLeaguesSection({
               <p className="mt-4 max-w-xl text-base font-medium leading-7 text-slate-600 sm:text-lg">{description}</p>
             </div>
             <Button asChild variant="outline" className="h-11 shrink-0 border-[#20335d]/30 bg-white/70 px-5 font-bold text-[#20335d] hover:border-[#20335d] hover:bg-white hover:text-[#20335d] focus-visible:ring-[#c6de06]">
-              <Link href="/torneos?type=LONG">{action}<ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" /></Link>
+              <Link href={`/torneos?type=${tournamentType}`}>{action}<ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" /></Link>
             </Button>
           </div>
 
@@ -202,6 +217,7 @@ function HomeFooter({ organizationName, branding, dark = false }: { organization
         <p className={dark ? "font-semibold text-white" : "font-semibold text-[var(--tpe-night)]"}>{organizationName}</p>
         <p>{branding.seo.description}</p>
         <p className={dark ? "text-slate-400" : "text-slate-500"}>{branding.supportEmail}</p>
+        <div><RankingRulesLink dark={dark} /></div>
       </div>
     </footer>
   )

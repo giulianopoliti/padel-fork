@@ -2,6 +2,8 @@
 
 Fecha: 27/10/2026. Alcance: Padel FV y TPE / Padel Elite.
 
+> Documento histórico de diagnóstico y planificación. Para el estado implementado de FV, las reglas confirmadas de ascenso por título y el reinicio pendiente, consultar [Ranking FV: diagnóstico del 28/11/2026](diagnostico-ranking-y-reinicio-fv-2026-11-28.md). Los problemas y fórmulas descritos aquí corresponden a la revisión de octubre; no deben interpretarse como el estado actual sin contrastar ese diagnóstico.
+
 ## Resultado del análisis
 
 El cierre deportivo y la acreditación de puntos son dos operaciones distintas. El botón **Finalizar torneo** guarda los bonos y cambia el estado a `FINISHED_POINTS_PENDING`; no calcula ni acredita puntos ni abre automáticamente su revisión. Luego hay que pulsar **Calcular Puntos** y **Confirmar y Aplicar Puntos**.

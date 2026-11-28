@@ -14,6 +14,7 @@ interface Category {
 
 interface PlayersTableWithActionsProps {
   players: PlayerData[]
+  offset?: number
   categories: Category[]
   onPlayerUpdate: (player: PlayerData) => void
   onPlayerDelete: (playerId: string) => void
@@ -22,6 +23,7 @@ interface PlayersTableWithActionsProps {
 
 export default function PlayersTableWithActions({
   players,
+  offset = 0,
   categories,
   onPlayerUpdate,
   onPlayerDelete,
@@ -56,6 +58,7 @@ export default function PlayersTableWithActions({
                 <TableHead>Teléfono</TableHead>
                 <TableHead>Puntos</TableHead>
                 <TableHead>Categoría</TableHead>
+                <TableHead>Cuenta</TableHead>
                 <TableHead className="w-16">Acciones</TableHead>
               </TableRow>
             </TableHeader>
@@ -63,7 +66,7 @@ export default function PlayersTableWithActions({
               {players.map((player, idx) => (
                 <TableRow key={player.id}>
                   <TableCell className="font-medium text-muted-foreground">
-                    {idx + 1}
+                    {offset + idx + 1}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-3">
@@ -100,6 +103,11 @@ export default function PlayersTableWithActions({
                     ) : (
                       <span className="text-muted-foreground">-</span>
                     )}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={player.user_id ? 'secondary' : 'outline'}>
+                      {player.user_id ? 'Vinculada' : 'Sin cuenta'}
+                    </Badge>
                   </TableCell>
                   <TableCell>
                     <PlayerRowActions

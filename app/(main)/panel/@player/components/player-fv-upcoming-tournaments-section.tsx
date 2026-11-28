@@ -16,10 +16,11 @@ import { isTournamentGenderFilter } from "@/lib/tournaments/gender-filtering"
 import { canShowPublicRegistration, getPublicRegistrationClosedLabel } from "@/lib/tournaments/registration-availability"
 import { shouldShowFewSlotsAlert } from "@/lib/tournaments/few-slots-visibility"
 import { buildGoogleMapsSearchUrl } from "@/lib/maps/google-maps"
-import { formatFvDateLabel as formatDateLabel, formatPrice } from "./panel-formatters"
+import { formatFvDateLabel as formatDateLabel, formatPrice, formatTimeLabel } from "./panel-formatters"
 
 interface PlayerFvUpcomingTournamentsSectionProps {
   tournaments: UpcomingTournament[]
+  tournamentType?: "LONG" | "AMERICAN"
 }
 
 const ITEMS_PER_PAGE = 6
@@ -35,8 +36,11 @@ const statusLabels: Record<string, string> = {
 }
 
 export default function PlayerFvUpcomingTournamentsSection({
-  tournaments,
+  tournaments: allTournaments,
+  tournamentType = "LONG",
 }: PlayerFvUpcomingTournamentsSectionProps) {
+  const tournaments = allTournaments.filter((tournament) => tournament.type === tournamentType)
+  const isAmerican = tournamentType === "AMERICAN"
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -48,8 +52,8 @@ export default function PlayerFvUpcomingTournamentsSection({
     : "all"
   const totalPages = Math.max(1, Math.ceil(tournaments.length / ITEMS_PER_PAGE))
   const displayedTournaments = tournaments.slice(0, page * ITEMS_PER_PAGE)
-  const hasMoreLeagues = displayedTournaments.length < tournaments.length
-  const tournamentFilters = new URLSearchParams({ type: "LONG" })
+  const hasMoreTournaments = displayedTournaments.length < tournaments.length
+  const tournamentFilters = new URLSearchParams({ type: tournamentType })
 
   if (selectedGenderFilter !== "all") {
     tournamentFilters.set("gender", selectedGenderFilter)
@@ -64,7 +68,7 @@ export default function PlayerFvUpcomingTournamentsSection({
   useEffect(() => {
     const loadMoreNode = loadMoreRef.current
 
-    if (!hasMoreLeagues || !loadMoreNode) return
+    if (!hasMoreTournaments || !loadMoreNode) return
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -77,7 +81,7 @@ export default function PlayerFvUpcomingTournamentsSection({
 
     observer.observe(loadMoreNode)
     return () => observer.disconnect()
-  }, [hasMoreLeagues, totalPages])
+  }, [hasMoreTournaments, totalPages])
 
   const handleGenderFilterChange = (value: string) => {
     setPage(1)
@@ -94,6 +98,8 @@ export default function PlayerFvUpcomingTournamentsSection({
   }
 
   if (tournaments.length === 0) {
+    if (isAmerican) return null
+
     return (
       <section className="flex items-center gap-3 rounded-display border border-white/10 bg-white/[0.035] px-4 py-3 sm:px-5">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-court-500/10 text-court-300">
@@ -113,7 +119,7 @@ export default function PlayerFvUpcomingTournamentsSection({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="mb-1 text-xs font-semibold text-court-300">Circuito FV</p>
-            <h2 className="text-xl font-bold text-white sm:text-2xl">Ligas activas</h2>
+            <h2 className="text-xl font-bold text-white sm:text-2xl">{isAmerican ? "Próximos torneos americanos" : "Ligas activas"}</h2>
           </div>
           <div className="flex items-center gap-3 sm:w-auto">
             <div className="min-w-0 flex-1 sm:w-48 sm:flex-none">
@@ -131,7 +137,7 @@ export default function PlayerFvUpcomingTournamentsSection({
             </div>
             <Button asChild variant="ghost" className="h-9 shrink-0 rounded-full px-2 text-xs font-semibold text-brand-100 hover:bg-white/5 hover:text-white sm:text-sm">
               <Link href={`/torneos?${tournamentFilters.toString()}`}>
-                Ver todas las ligas
+                {isAmerican ? "Ver todos los americanos" : "Ver todas las ligas"}
                 <ChevronRight className="ml-1 h-4 w-4" />
               </Link>
             </Button>
@@ -167,7 +173,7 @@ export default function PlayerFvUpcomingTournamentsSection({
                 <div className="min-w-0 flex-1 space-y-3">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge className="h-6 border-court-400/30 bg-court-500/10 px-2 text-[11px] font-semibold text-court-200 hover:bg-court-500/10">
-                      Liga
+                      {isAmerican ? "Americano" : "Liga"}
                     </Badge>
                     <Badge variant="outline" className="h-6 border-white/15 px-2 text-[11px] text-brand-200">
                       {statusLabel}
@@ -194,8 +200,10 @@ export default function PlayerFvUpcomingTournamentsSection({
                   <div className="grid grid-cols-2 gap-x-4 gap-y-2">
                     <InfoBlock
                       icon={<CalendarDays className="h-4 w-4 text-court-300" />}
-                      label="Inicio"
-                      value={formatDateLabel(tournament.start_date)}
+                      label={isAmerican ? "Fecha y hora" : "Inicio"}
+                      value={isAmerican
+                        ? `${formatDateLabel(tournament.start_date)} · ${formatTimeLabel(tournament.start_date)}`
+                        : formatDateLabel(tournament.start_date)}
                     />
                     {!hideVenue && venueLabel ? (
                       <InfoBlock
@@ -265,9 +273,9 @@ export default function PlayerFvUpcomingTournamentsSection({
 
       <div className="flex items-center justify-between gap-3 border-t border-white/10 px-4 py-3">
         <p className="text-xs text-brand-200 sm:text-sm">
-          Mostrando {displayedTournaments.length} de {tournaments.length} ligas
+          Mostrando {displayedTournaments.length} de {tournaments.length} {isAmerican ? "americanos" : "ligas"}
         </p>
-        {hasMoreLeagues ? (
+        {hasMoreTournaments ? (
           <div ref={loadMoreRef} className="h-4 w-10" aria-hidden="true" />
         ) : (
           <span className="text-xs font-medium text-court-200">Todas cargadas</span>
